@@ -1,4 +1,4 @@
-<h1 align="center">DBN-MUIM：深度宽度多模态用户兴趣建模网络</h1>
+<h1 align="center">DBN-MUIM：深度宽度网络多模态用户兴趣建模网络</h1>
 
 <p align="center">
     <em>Deep-Broad Multimodal User Interest Modeling</em>
@@ -33,7 +33,7 @@
 
 在本节中，我们从多模态行为序列中建模用户兴趣。此前的研究通过设计精心的注意力机制和提升计算效率，探索了端到端的序列建模。尽管这些方法在显式或隐式建模方面都表现出较强的性能，但它们仍然主要依赖于以 ID 为中心的表示，这本质上存在语义冷启动问题和有限的跨域泛化能力。
 
-我们提出了 **DBN-MUIM（Deep-Broad Multimodal User Interest Modeling，深度宽度多模态用户兴趣建模网络）**，一个解决多模态序列推荐中两个核心挑战的框架：
+我们提出了 **DBN-MUIM（Deep-Broad Multimodal Network User Interest Modeling，深度宽度网络多模态用户兴趣建模网络）**，一个解决多模态序列推荐中两个核心挑战的框架：
 
 1. **多模态序列与 ID 协同信号的对齐**
 2. **可扩展的特征交互建模**
