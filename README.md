@@ -1,7 +1,8 @@
-<h1 align="center">DBN-MUIM：深度宽度网络多模态用户兴趣建模网络</h1>
+<h1 align="center">MIDRec: Multimodal-to-ID Distillation with Explicit Interaction for
+Enhanced Long-Tail and Cold-start Sequential Recommendation</h1>
 
 <p align="center">
-    <em>Deep-Broad Multimodal User Interest Modeling</em>
+    <em></em>
 </p>
 
 <p align="center">
