@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import time
@@ -73,10 +74,109 @@ class Trainer:
         self._batch_index = 0
         self._total_steps = 0
 
+        # ── 头 / 中 / 尾 分桶 GAUC（独立开关，不影响旧实验）──
+        # use_bucket_gauc      : 总开关，默认 False
+        # bucket_gauc_eval_only: True 则只在 Eval 阶段算，省开销
+        # head_tail_split      : 物品数累计占比切点，[0.1, 0.7]
+        #                        → Head 10% 物品 / Mid 60% / Tail 30%（按曝光频次降序排名）
+        # 流行度信号：训练中在线累计 205 曝光次数（零额外 IO），Eval 前冻结
+        self.use_bucket_gauc = bool(self.args.get("use_bucket_gauc", True))
+        self.bucket_gauc_eval_only = bool(self.args.get("bucket_gauc_eval_only", True))
+        self.bucket_names = ["Head", "Mid", "Tail"]
+        self.n_buckets = len(self.bucket_names)
+        self.item_to_bucket = {}
+        self.default_bucket = self.n_buckets - 1
+        self._buckets_ready = False       # 分桶表是否可用（供 log_metric 判断）
+        self._buckets_finalized = False   # 是否已冻结
+        self._freq_counts = {}            # 训练中在线累计的 {item_id: 曝光次数}
+
         # prepare id_count, assosiated with update_count() function
         # L = len(self.sparse_model.module.feature_maps["150_2_180"])
         # self.id_counts = torch.zeros(L+1, dtype=torch.long, device=device)
         # self.init_id_count()
+
+    def _accumulate_freq(self, tid):
+        """训练时在线累计目标 item 的曝光次数（零额外 IO，等价全量统计）。"""
+        if not self.use_bucket_gauc or self._buckets_finalized:
+            return
+        d = self._freq_counts
+        for i in tid.reshape(-1).tolist():
+            d[i] = d.get(i, 0) + 1
+
+    def finalize_freq_buckets(self):
+        """epoch 结束后合并各 rank 计数，按【物品】曝光频次排名切成 Head/Mid/Tail 并冻结。
+
+        head_tail_split = [0.1, 0.7]（物品数累计占比）
+            → 按曝光次数降序排名:
+              前 10% 物品 = Head，接下来 60% 物品 = Mid，最后 30% 物品 = Tail
+        多 epoch 时沿用第一次冻结的结果（口径不漂移）。
+        """
+        if not self.use_bucket_gauc or self._buckets_finalized:
+            return
+        if not self._freq_counts:
+            logging.warning("[Bucket] 未累计到任何曝光计数，分桶 GAUC 将全部落入默认桶")
+            self._buckets_finalized = True
+            self._buckets_ready = True
+            return
+
+        ids = np.fromiter(self._freq_counts.keys(), dtype=np.int64,
+                          count=len(self._freq_counts))
+        cnts = np.fromiter(self._freq_counts.values(), dtype=np.int64,
+                           count=len(self._freq_counts))
+        self._freq_counts = None
+
+        # ── 跨 rank 合并：各 rank 只看到自己的分片，必须合成全局统计 ──
+        if self.world_size > 1 and dist.is_available() and dist.is_initialized():
+            gathered = [None] * self.world_size
+            dist.all_gather_object(gathered, (ids, cnts))
+            all_ids = np.concatenate([g[0] for g in gathered])
+            all_cnts = np.concatenate([g[1] for g in gathered])
+        else:
+            all_ids, all_cnts = ids, cnts
+
+        uniq, inv = np.unique(all_ids, return_inverse=True)
+        total = np.bincount(inv, weights=all_cnts.astype(np.float64)).astype(np.int64)
+        del all_ids, all_cnts
+
+        # ── 按曝光次数降序排名（并列按 id 升序，跨 rank 完全确定）──
+        order = np.argsort(-total, kind="stable")
+        n = len(order)
+        split = self.args.get("head_tail_split", [0.1, 0.7])
+        i_hi = min(max(int(round(n * split[0])), 0), n)
+        i_lo = min(max(int(round(n * split[1])), i_hi), n)
+
+        # ── 按【物品排名】落桶: Head=前10%物品, Mid=接下来60%, Tail=最后30% ──
+        bucket_arr = np.empty(n, dtype=np.int64)
+        bucket_arr[order[:i_hi]] = 0
+        bucket_arr[order[i_hi:i_lo]] = 1
+        bucket_arr[order[i_lo:]] = 2
+        self.item_to_bucket = dict(zip(uniq.tolist(), bucket_arr.tolist()))
+        self._buckets_finalized = True
+        self._buckets_ready = True
+
+        if self.is_main_process:
+            n_items = [int((bucket_arr == b).sum()) for b in range(3)]
+            expo = [float(total[bucket_arr == b].sum()) for b in range(3)]
+            tot_items = sum(n_items) or 1
+            tot_expo = sum(expo) or 1.0
+            c_hi = int(total[order[i_hi - 1]]) if i_hi > 0 else 0
+            c_lo = int(total[order[i_lo - 1]]) if i_lo > 0 else 0
+            logging.info(
+                "[Bucket] 物品占比 Head={:.1f}% Mid={:.1f}% Tail={:.1f}% | "
+                "物品数 Head={} Mid={} Tail={} | 频次边界 c_hi={} c_lo={}".format(
+                    100 * n_items[0] / tot_items, 100 * n_items[1] / tot_items,
+                    100 * n_items[2] / tot_items,
+                    n_items[0], n_items[1], n_items[2], c_hi, c_lo))
+            logging.info(
+                "[Bucket] 曝光占比(参考) Head={:.1f}% Mid={:.1f}% Tail={:.1f}%".format(
+                    100 * expo[0] / tot_expo, 100 * expo[1] / tot_expo,
+                    100 * expo[2] / tot_expo))
+
+    def assign_buckets(self, tid):
+        """tid: [B,1] tensor → [B] long tensor ∈ {0,1,2}"""
+        vals = [self.item_to_bucket.get(int(i), self.default_bucket)
+                for i in tid.reshape(-1).cpu().tolist()]
+        return torch.tensor(vals, dtype=torch.long, device=tid.device)
 
     def fit(self):
         if self.is_main_process:
@@ -86,6 +186,8 @@ class Trainer:
         for epoch in range(start_epoch, self.args["epochs"]):
             self._epoch_index = epoch
             self.train_epoch()
+            # 训练结束后按全量曝光冻结分桶表，再做 Eval
+            self.finalize_freq_buckets()
             # 每一轮训练和检查点保存（在 train_epoch 末尾触发）后进行评估
             self.eval()
             
@@ -144,6 +246,9 @@ class Trainer:
             batch[key] = item.to(self.device)
         label = batch["label"]
         uids = batch["129_1"]
+        tid = batch["205"]          # 目标 item id，用于头/中/尾分桶
+        if mode == "train":
+            self._accumulate_freq(tid)   # 在线累计曝光次数（零额外 IO）
         del batch["label"]
 
         # step 1: transform batch
@@ -189,6 +294,24 @@ class Trainer:
         metrics["auc"], metrics["P"], metrics["N"], metrics["wins"] = calc_auc_gpu(label, prop)
         metrics["gauc"], metrics["weighted_auc_sum"], metrics["impression_counts"] = calc_gauc_gpu(label, prop, uids)
         metrics["tp"], metrics["fp"], metrics["tn"], metrics["fn"] = _confusion_matrix_at_thresholds(label, prop, self.thresholds)
+
+        # ── 头 / 中 / 尾 分桶 GAUC（可选）──
+        if self.use_bucket_gauc:
+            if mode != "train" or not self.bucket_gauc_eval_only:
+                bucket_ids = self.assign_buckets(tid)
+                for b in range(self.n_buckets):
+                    m = (bucket_ids == b)
+                    if m.any():
+                        _, wsum, icnt = calc_gauc_gpu(label[m], prop[m], uids[m])
+                    else:
+                        wsum, icnt = 0.0, 0.0
+                    metrics[f"b{b}_wsum"] = wsum
+                    metrics[f"b{b}_icnt"] = icnt
+            else:
+                for b in range(self.n_buckets):
+                    metrics[f"b{b}_wsum"] = 0.0
+                    metrics[f"b{b}_icnt"] = 0.0
+
         return loss * accum_steps, metrics
     
     def transform_batch(self, batch):
@@ -208,6 +331,10 @@ class Trainer:
     def eval(self):
         if self.is_main_process:
             logging.info("Start evaluation...")
+
+        # 兜底：eval-only 入口（不经过 fit）时也要确保分桶表状态确定
+        if self.use_bucket_gauc and not self._buckets_finalized:
+            self.finalize_freq_buckets()
 
         self._batch_index = 0
 
@@ -423,8 +550,8 @@ class Trainer:
     @torch.no_grad()
     def apply_general_search(self, batch, keep_top=50):
         top_k_embs = dict()
-        if self.args["method"] in ["muse", "din"]:
-            # GSU of MUSE
+        if self.args["method"] in ["midrec", "din"]:
+            # GSU of MIDRec
             top_k_fn = ["205_c", "150_2_180_c"]
             for fn in top_k_fn:
                 top_k_embs[fn] = batch[fn]
@@ -509,6 +636,11 @@ class Trainer:
             "tn": torch.zeros(self.num_thresholds, dtype=torch.long).to(self.device)
         }
 
+        # 头/中/尾分桶 GAUC 累加器（可选）
+        if self.use_bucket_gauc:
+            self.accumulated_metric["bucket_wsum"] = [0.0] * self.n_buckets
+            self.accumulated_metric["bucket_icnt"] = [0.0] * self.n_buckets
+
     def update_metric(self, metrics):
         wins = metrics["wins"]
         pn = metrics["P"] * metrics["N"]
@@ -542,6 +674,12 @@ class Trainer:
         self.accumulated_metric["auc"] = calc_auroc_gpu(self.accumulated_metric["tp"], self.accumulated_metric["fp"], self.accumulated_metric["tn"], self.accumulated_metric["fn"])
         self.accumulated_metric["gauc"] = self.accumulated_metric["weighted_auc_sum"] / self.accumulated_metric["impression_counts"]
 
+        # ── 头 / 中 / 尾 分桶累加（可选）──
+        if self.use_bucket_gauc:
+            for b in range(self.n_buckets):
+                self.accumulated_metric["bucket_wsum"][b] += self._reduce_scalar(metrics[f"b{b}_wsum"])
+                self.accumulated_metric["bucket_icnt"][b] += self._reduce_scalar(metrics[f"b{b}_icnt"])
+
         auc = wins_reduced / pn_reduced
         gauc = weighted_auc_sum_reduced / impression_counts_reduced
         return auc, gauc
@@ -555,11 +693,20 @@ class Trainer:
         else:
             qps = (self._batch_index % 100) / time_since_last_log if time_since_last_log > 0 else 0.0
 
+        bucket_str = ""
+        if self.use_bucket_gauc and self._buckets_ready:
+            wsums = self.accumulated_metric.get("bucket_wsum", [0.0] * self.n_buckets)
+            icnts = self.accumulated_metric.get("bucket_icnt", [0.0] * self.n_buckets)
+            for b, nm in enumerate(self.bucket_names):
+                g = (wsums[b] / icnts[b]) if icnts[b] > 0 else 0.0
+                bucket_str += f"{nm}_GAUC={g:.6f}, "
+
         log_info = (f"[{mode}] <Epoch={self._epoch_index}, "
                     f"Gstep={self._total_steps}, Lstep={self._batch_index}, "
                     f"QPS={qps:.2f}, "
                     f"Cur_AUC={auc:.6f}, Avg_AUC={self.accumulated_metric['auc']:.6f}, "
                     f"Cur_GAUC={gauc:.6f}, Avg_GAUC={self.accumulated_metric['gauc']:.6f}, "
+                    f"{bucket_str}"
                     f"Cur_Loss={cur_loss:.6f}, Avg_Loss={avg_loss:.6f}>")
         if self.is_main_process:
             logging.info(log_info)

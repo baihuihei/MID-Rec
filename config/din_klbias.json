@@ -1,16 +1,16 @@
 {
-    "exp_name": "muse_dcnv2",
+    "exp_name": "din_klbias",
     "job_type": "train",
     "train_data_path": "/data/home/20251083510902/hyformer/data/Taobao-MM/train",
     "test_data_path": "/data/home/20251083510902/hyformer/data/Taobao-MM/test",
     "feature_map_path": "/data/home/20251083510902/hyformer/data/Taobao-MM/feature_map",
-    "ckpt_path": "/data/home/20251083510902/hyformer/MUSE-main/ckpt",
+    "ckpt_path": "/data/home/20251083510902/hyformer/MIDRec/ckpt",
     "seed": 42,
     "batch_size": 1000,
     "epochs": 1,
     "dense_lr": 2e-4,
     "sparse_lr": 2e-3,
-    "embedding_dim": 12,
+    "embedding_dim": 16,
     "method": "din",
     "keep_top": 50,
     "use_ddp": true,
@@ -22,7 +22,12 @@
     "feature_map_on_cuda": true,
     "scl_emb_on_cuda": true,
     "save_ckpt": false,
-    "width_method": "dcnv2",
-    "waid_num_layers": 3,
-    "waid_deep_hidden_dim": 128
+
+    "use_sata": false,
+    "use_rt_bias": true,
+    "use_kl_loss": true,
+    "kl_scope": "rt",
+    "kl_loss_weight": 0.05,
+    "kl_temperature": 1.0,
+    "kl_eps": 1e-8
 }

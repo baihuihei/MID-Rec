@@ -1,17 +1,17 @@
 {
-    "exp_name": "muse_sfg",
+    "exp_name": "sim_hard_base",
     "job_type": "train",
     "train_data_path": "/data/home/20251083510902/hyformer/data/Taobao-MM/train",
     "test_data_path": "/data/home/20251083510902/hyformer/data/Taobao-MM/test",
     "feature_map_path": "/data/home/20251083510902/hyformer/data/Taobao-MM/feature_map",
-    "ckpt_path": "/data/home/20251083510902/hyformer/MUSE-main/ckpt",
+    "ckpt_path": "/data/home/20251083510902/hyformer/MIDRec/ckpt",
     "seed": 42,
     "batch_size": 1000,
     "epochs": 1,
     "dense_lr": 2e-4,
     "sparse_lr": 2e-3,
     "embedding_dim": 12,
-    "method": "muse",
+    "method": "sim-hard",
     "keep_top": 50,
     "use_ddp": true,
     "shuffle": false,
@@ -22,6 +22,9 @@
     "feature_map_on_cuda": true,
     "scl_emb_on_cuda": true,
     "save_ckpt": false,
-    "width_method": "sfg",
-    "waid_num_layers": 3
+
+    "use_sata": false,
+    "use_rt_bias": false,
+    "use_kl_loss": false,
+    "kl_scope": "uni"
 }

@@ -1,8 +1,8 @@
-<h1 align="center">MIDRec: Multimodal-to-ID Distillation with Explicit Interaction for
-Enhanced Long-Tail and Cold-start Sequential Recommendation</h1>
+<h1 align="center">MIDRec</h1>
 
 <p align="center">
-    <em></em>
+    <em>: Multimodal-to-ID Distillation with Explicit Interaction for
+Enhanced Long-Tail and Cold-start Sequential Recommendation</em>
 </p>
 
 <p align="center">
@@ -34,12 +34,10 @@ Enhanced Long-Tail and Cold-start Sequential Recommendation</h1>
 
 在本节中，我们从多模态行为序列中建模用户兴趣。此前的研究通过设计精心的注意力机制和提升计算效率，探索了端到端的序列建模。尽管这些方法在显式或隐式建模方面都表现出较强的性能，但它们仍然主要依赖于以 ID 为中心的表示，这本质上存在语义冷启动问题和有限的跨域泛化能力。
 
-我们提出了 **DBN-MUIM（Deep-Broad Multimodal Network User Interest Modeling，深度宽度网络多模态用户兴趣建模网络）**，一个解决多模态序列推荐中两个核心挑战的框架：
+我们提出了 **Multimodal-to-ID Distillation with Explicit Interaction for
+Enhanced Long-Tail and Cold-start Sequential Recommendation**，一个解决多模态序列推荐中的核心挑战的框架：
 
-1. **多模态序列与 ID 协同信号的对齐**
-2. **可扩展的特征交互建模**
-
-整体架构采用**深度-宽度双分支设计**，包括*深度网络分支*和*宽度网络分支*：
+**在不影响整体性能的情况下增强对长尾和冷启动项目的泛化。**
 
 ```
 <img src="./MID-Rec/image-1.png"/>
@@ -85,7 +83,7 @@ Enhanced Long-Tail and Cold-start Sequential Recommendation</h1>
 
 在宽度侧，我们设计了**广度融合模块（Broad Fusion, BLS）**，用于建模序列特征与非序列特征之间的显式交叉交互。序列特征来源于用户行为序列，携带动态的用户兴趣信号。非序列特征包括静态用户画像、物品属性和上下文信息。这两类特征之间的交互对于提升预测泛化能力至关重要。
 
-具体来说，广度融合模块接收两组特征作为输入：（1）来自深度分支的序列级聚合表示，（2）包含用户和广告嵌入的非序列特征。然后应用**广度学习（Broad Learning）架构**——由特征映射层和增强节点堆叠而成（`model/base_model/bls.py` 中的 `HyBroadFusion`）——高效地建模这两组特征之间的交叉交互。与穷举所有两两特征交互的方法（如因子分解机或深度交叉网络）不同，我们的广度融合模块以显著更低的计算成本实现了高阶交互建模。
+具体来说，广度融合模块接收两组特征作为输入：（1）来自深度分支的序列级聚合表示，（2）包含用户和广告嵌入的非序列特征。然后应用**分组显性交叉架构**——由特征映射层和增强节点堆叠而成（`model/base_model/bls.py` 中的 `HyBroadFusion`）——高效地建模这两组特征之间的交叉交互。与穷举所有两两特征交互的方法（如因子分解机或深度交叉网络）不同，我们的广度融合模块以显著更低的计算成本实现了高阶交互建模。
 
 ```
                 ┌──────────────────────────────────────────┐
@@ -111,20 +109,20 @@ Enhanced Long-Tail and Cold-start Sequential Recommendation</h1>
 ## 4. 仓库结构
 
 ```
-DBN-MUIM
+midrec
 ├── main.py                     # 训练 / 评估入口（支持 CLI 覆盖配置、DDP）
 ├── trainer.py                  # Trainer：训练、评估、注意力导出、锐度分析
 ├── requirements.txt            # 基础 Python 依赖
 ├── data_preprocess.ipynb       # 数据处理示例
 ├── LICENSE                     # Apache-2.0
 ├── config/                     # 模型与消融实验配置文件（JSON）
-│   ├── muse.json               # 主模型（DBN-MUIM / MUSE）完整配置
+│   ├── midrec.json             # 主模型（MIDRec）完整配置
 │   ├── din.json                # DIN 基线配置
 │   ├── abl_*.json              # 深度侧消融配置
 │   ├── width_abl_*.json        # 宽度侧消融配置
-│   └── muse_{afm,afn,cin,dcnv2,deepfm,fcn,fmfm,gdcn,sfg,fibinet,final,finalmlp}.json
+│   └── midrec_{afm,afn,cin,dcnv2,deepfm,fcn,fmfm,gdcn,sfg,fibinet,final,finalmlp}.json
 ├── model/
-│   ├── muse.py                 # MUSE_DIN：深度 + 宽度双分支主模型
+│   ├── midrec.py               # MIDRec：深度 + 宽度双分支主模型
 │   └── base_model/
 │       ├── bls.py              # 广度融合（HyBroadFusion / HyTripleFusion 等）
 │       ├── simtier.py          # SimTier 多粒度直方图（cosine_simtier_list）
@@ -133,7 +131,7 @@ DBN-MUIM
 │       ├── feature_embedding.py# 特征嵌入
 │       └── dice.py             # DICE 激活
 ├── utils/
-│   ├── muse_dataset.py         # 数据加载器（Dataloader）
+│   ├── midrec_dataset.py       # 数据加载器（Dataloader）
 │   ├── preprocess.py           # 数据预处理
 │   └── utils.py                # AUC / GAUC 等评估指标与工具
 ├── script/
@@ -197,7 +195,7 @@ pip install -r <本仓库路径>/requirements.txt
 
 ### 7.1 修改配置
 
-编辑 `config/muse.json`，将数据路径改为你的本地路径：
+编辑 `config/midrec.json`，将数据路径改为你的本地路径：
 
 ```jsonc
 {
@@ -212,9 +210,9 @@ pip install -r <本仓库路径>/requirements.txt
 
 ```bash
 torchrun --nproc_per_node=2 main.py \
-    --config config/muse.json \
+    --config config/midrec.json \
     --use_ddp \
-    --exp_name muse \
+    --exp_name midrec \
     --log_dir <本仓库路径>/log
 ```
 
@@ -225,7 +223,7 @@ torchrun --nproc_per_node=2 main.py \
 
 ### 7.3 仅评估
 
-将配置中的 `job_type` 改为 `"eval"`（或新写一个测试配置文件，如 `config/muse_eval.json`），并指定已训练的 checkpoint 路径，随后运行同上的 `torchrun` 命令：
+将配置中的 `job_type` 改为 `"eval"`（或新写一个测试配置文件，如 `config/midrec_eval.json`），并指定已训练的 checkpoint 路径，随后运行同上的 `torchrun` 命令：
 
 ```jsonc
 {
@@ -246,13 +244,16 @@ bash script/run_eval.sh   # 评估
 ```
 ---
 
+
+另一个数据集：https://github.com/westlake-repl/MicroLens
+
 ## 8. 配置说明
 
-以下为 `config/muse.json` 及消融配置中使用的主要字段：
+以下为 `config/midrec.json` 及消融配置中使用的主要字段：
 
 | 字段 | 说明 | 示例 |
 |---|---|---|
-| `method` | 方法名，`muse` / `din` / `sim-soft` / `sim-hard` | `muse` |
+| `method` | 方法名，`midrec` / `din` / `sim-soft` / `sim-hard` | `midrec` |
 | `job_type` | `train` 或 `eval` | `train` |
 | `embedding_dim` | 嵌入维度 `D` | `12` |
 | `keep_top` | 序列截断长度（保留最近 top-k 行为） | `50` |
@@ -272,7 +273,7 @@ bash script/run_eval.sh   # 评估
 | `compute_sharpness` | 是否计算损失平面锐度 | `true` |
 | `save_ckpt` / `resume_from_ckpt` | 是否保存 / 恢复 checkpoint | `false` |
 
-常用评估指标由 `trainer.py` / `utils/utils.py` 计算：**AUC、GAUC**（以及 AUROC、混淆矩阵等），并输出于日志。
+常用评估指标由 `trainer.py` / `utils/utils.py` 计算：**AUC、GAUC，Head GAUC，Tail GAUC，Cold GAUC **，并输出于日志。
 
 ---
 
@@ -282,16 +283,16 @@ bash script/run_eval.sh   # 评估
 
 | 配置文件 | 消融内容 |
 |---|---|
-| `muse.json` / `abl_full.json` | 完整方法（深度 + 宽度，全部模块开启） |
+| `midrec.json` / `abl_full.json` | 完整方法（深度 + 宽度，全部模块开启） |
 | `abl_no_kl_sata.json` | 移除 KL 对齐 与 SA-TA |
 | `abl_kl_only.json` | 仅保留 KL 对齐（关闭 SA-TA） |
 | `abl_no_multigran.json` | 移除多粒度直方图（`simtier_mode=none`） |
 | `abl_res1.json` ~ `abl_res6.json` | 多粒度分辨率敏感性（不同 `simtier_eps_list`） |
 | `abl_no_bls.json` | 移除宽度分支（`width_method=none`） |
 | `width_abl_bls.json` / `width_abl_triple_bls.json` / `width_abl_complex_cross.json` | 宽度分支结构消融（BLS / 三路 / 复杂交叉） |
-| `muse_{afm,afn,cin,dcnv2,deepfm,fcn,fmfm,gdcn,sfg,fibinet,final,finalmlp}.json` | 宽度分支替换为不同特征交叉方法 |
+| `midrec_{afm,afn,cin,dcnv2,deepfm,fcn,fmfm,gdcn,sfg,fibinet,final,finalmlp}.json` | 宽度分支替换为不同特征交叉方法 |
 
-配套分析脚本位于 `analysis/`（BLS 热力图、KL 对齐分析、单/多粒度 AUC-GAUC 双轴图）。
+
 
 ---
 

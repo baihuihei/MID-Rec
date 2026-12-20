@@ -1,16 +1,16 @@
 {
-    "exp_name": "muse_fmfm",
+    "exp_name": "midrec_deepfm",
     "job_type": "train",
-    "train_data_path": "./taobao-mm/train",
-    "test_data_path": "./taobao-mm/test",
-    "feature_map_path": "./taobao-mm/feature_map",
-    "ckpt_path": "./ckpt",
+    "train_data_path": "/data/home/20251083510902/hyformer/data/Taobao-MM/train",
+    "test_data_path": "/data/home/20251083510902/hyformer/data/Taobao-MM/test",
+    "feature_map_path": "/data/home/20251083510902/hyformer/data/Taobao-MM/feature_map",
+    "ckpt_path": "/data/home/20251083510902/hyformer/MIDRec/ckpt",
     "seed": 42,
     "batch_size": 1000,
     "epochs": 1,
     "dense_lr": 2e-4,
     "sparse_lr": 2e-3,
-    "embedding_dim": 16,
+    "embedding_dim": 12,
     "method": "din",
     "keep_top": 50,
     "use_ddp": true,
@@ -22,8 +22,7 @@
     "feature_map_on_cuda": true,
     "scl_emb_on_cuda": true,
     "save_ckpt": false,
-    "width_method": "fmfm",
+    "width_method": "deepfm",
     "waid_num_fields": 32,
-    "waid_fm_embed_dim": 8,
-    "waid_fmfm_pair_weights": true
+    "waid_fm_embed_dim": 8
 }

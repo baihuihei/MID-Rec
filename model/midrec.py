@@ -12,7 +12,7 @@ from model.base_model.waid import DeepFMBlock, DCNv2Block, GDCNBlock, CINBlock, 
 
 from utils.utils import clip_prop, write_info_to_file
 
-class MUSE_DIN(torch.nn.Module):
+class MIDRec(torch.nn.Module):
     def __init__(self, args=dict(), D=32, RT_STEPS=50, UNI_STEPS=50):
         super().__init__()
         self.args = args
@@ -31,10 +31,18 @@ class MUSE_DIN(torch.nn.Module):
             simtier_eps_lists=[self.simtier_eps_list, self.simtier_eps_list],
         )
 
+        # ── 偏置 / KL 开关（与 method 解耦，全部由 config 控制）──
+        # use_sata    : 长序列 ID 注意力上的余弦偏置 (SA-TA)
+        # use_rt_bias : 短序列 target 注意力上的余弦偏置 (DIN 路径)
+        # kl_scope    : "auto"(din→rt, 其余→uni) | "uni" | "rt"
+        self.attn_score_cross = bool(self.args.get("use_sata", True))
+        self.use_rt_bias = bool(self.args.get("use_rt_bias", False))
+        self.kl_scope = self.args.get("kl_scope", "auto")
+
         self.realtime_att = multi_head_att(
-            2 * self.D, 2 * self.D, [2 * self.D], [2 * self.D]
+            2 * self.D, 2 * self.D, [2 * self.D], [2 * self.D],
+            use_mm_cosine=self.use_rt_bias,
         )
-        self.attn_score_cross = self.args.get("use_sata", True)  # whether to use SA-TA
         self.uni_att_v2 = multi_head_att_v2(
             2 * self.D, 2 * self.D, [2 * self.D], [2 * self.D], attn_score_cross=self.attn_score_cross
         )
@@ -326,9 +334,19 @@ class MUSE_DIN(torch.nn.Module):
             [-1, 1, 2 * self.D],
         )
 
-        # 始终计算注意力（原版 MUSE 风格）
-        rt_att_out = self.realtime_att(att_ad_2, rt_att)
-        uni_seq_att_out_v2 = self.uni_att_v2(att_ad_2, uni_seq_att_v2, mm_cosine=[all_seq_image_res[0][1]])
+        # 内容余弦: 余弦偏置与 KL teacher 的共同来源
+        rt_cos = all_seq_image_res[0][0]    # [B, RT_STEPS]   短序列 scope
+        uni_cos = all_seq_image_res[0][1]   # [B, UNI_STEPS]  长序列 scope
+
+        # 始终计算注意力（MIDRec 风格）
+        rt_att_out = self.realtime_att(
+            att_ad_2, rt_att,
+            mm_cosine=[rt_cos, rt_cos] if self.use_rt_bias else None,
+        )
+        uni_seq_att_out_v2 = self.uni_att_v2(
+            att_ad_2, uni_seq_att_v2,
+            mm_cosine=[uni_cos] if self.attn_score_cross else None,
+        )
 
         # 消融: 不加长序列 ID 注意力 → 零化注意力输出（保留 mean pooled 序列）
         if not self.use_target_attn:
@@ -339,22 +357,28 @@ class MUSE_DIN(torch.nn.Module):
         image_attn_dist_for_export = None
         image_cosine_raw = None
 
-        _compute_attn = (
-            (self.use_kl_loss and self.use_target_attn and self.args["method"] not in ["din"])
-            or return_attn
+        # KL 蒸馏: DIN 走短序列 scope，其余走长序列 scope
+        kl_on_rt_scope = (self.kl_scope == "rt") or (
+            self.kl_scope == "auto" and self.args["method"] == "din"
         )
+        _kl_active = self.use_kl_loss and (self.use_target_attn or kl_on_rt_scope)
+        _compute_attn = _kl_active or return_attn
         if _compute_attn:
-            id_attn_score_raw = self.uni_att_v2.calc_attn_score(att_ad_2, uni_seq_att_v2)
+            if kl_on_rt_scope:
+                id_attn_score_raw = self.realtime_att.calc_attn_score(att_ad_2, rt_att)
+                image_cosine_raw = rt_cos
+            else:
+                id_attn_score_raw = self.uni_att_v2.calc_attn_score(att_ad_2, uni_seq_att_v2)
+                image_cosine_raw = uni_cos
+
             id_attn_dist_for_export = id_attn_score_raw / (
                 id_attn_score_raw.sum(dim=1, keepdim=True) + self.kl_eps
             )
-
-            image_cosine_raw = all_seq_image_res[0][1]
             image_attn_dist_for_export = torch.nn.functional.softmax(
                 image_cosine_raw / self.kl_temperature, dim=1
             ).detach()
 
-            if self.use_kl_loss and self.use_target_attn and self.args["method"] not in ["din"]:
+            if _kl_active:
                 loss_kl = torch.nn.functional.kl_div(
                     torch.log(id_attn_dist_for_export + self.kl_eps),
                     image_attn_dist_for_export,

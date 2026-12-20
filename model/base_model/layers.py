@@ -163,6 +163,28 @@ class MultiHeadAtt(torch.nn.Module):
             outs.append(out)
         return torch.squeeze(torch.concat(outs, dim=1), dim=2)
 
+    def calc_attn_score(self, query, fact, indicator=None):
+        """
+        返回**无余弦偏置**的注意力分布（多 head 平均），
+        用作 KL 蒸馏的 student。形状 [B, L]。
+        """
+        fc_queries = [module(query) for module in self.query_fcs]
+        fc_facts = []
+        for module in self.fact_fcs:
+            fc_fact = module(fact)
+            if indicator is not None:
+                fc_fact = torch.index_select(fc_fact, 0, indicator)
+            fc_facts.append(fc_fact)
+
+        alphas_list = []
+        for k in range(self.head_num):
+            dot = torch.matmul(fc_facts[k], fc_queries[k].transpose(-1, -2))
+            alphas_list.append(
+                torch.nn.functional.softmax(dot, dim=1).squeeze(dim=-1)
+            )
+        alpha_avg = torch.stack(alphas_list).sum(dim=0) / self.head_num
+        return alpha_avg
+
 def multi_head_att(
     query_in_shape,
     fact_in_shape,

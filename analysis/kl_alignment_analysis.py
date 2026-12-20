@@ -151,13 +151,13 @@ def plot_full_analysis(data_no_kl, data_with_kl, freq_map, out_dir):
     # ═══ (a) No KL 散点图 ═══
     fig, ax = plt.subplots(figsize=(6, 6))
     _plot_scatter(ax, id_flat_no, img_flat_no, freqs_no, q20, q80,
-                  "(a) No KL: ID vs Image Attention", fixed_lims=[0, 0.08])
+                  "(a) No KD: ID vs Image Attention", fixed_lims=[0, 0.08])
     _finalize_and_save(fig, out_dir, "kl_a_no_kl_scatter")
 
     # ═══ (b) With KL 散点图 ═══
     fig, ax = plt.subplots(figsize=(6, 6))
     _plot_scatter(ax, id_flat_with, img_flat_with, freqs_with, q20, q80,
-                  "(b) With KL: ID vs Image Attention")
+                  "(b) With KD: ID vs Image Attention")
     _finalize_and_save(fig, out_dir, "kl_b_with_kl_scatter")
 
     # ═══ (c) 对角线偏差分布 ═══
@@ -165,9 +165,9 @@ def plot_full_analysis(data_no_kl, data_with_kl, freq_map, out_dir):
     dev_no = id_flat_no - img_flat_no
     dev_with = id_flat_with - img_flat_with
     ax.hist(dev_no, bins=80, alpha=0.5, density=True, color="coral",
-            label=f"No KL (σ={np.std(dev_no):.4f})", edgecolor="white")
+            label=f"No KD (σ={np.std(dev_no):.4f})", edgecolor="white")
     ax.hist(dev_with, bins=80, alpha=0.5, density=True, color="steelblue",
-            label=f"With KL (σ={np.std(dev_with):.4f})", edgecolor="white")
+            label=f"With KD (σ={np.std(dev_with):.4f})", edgecolor="white")
     ax.axvline(0, color="gray", ls="--", lw=0.8)
     # 用 1%~99% 分位限制 x 轴，避免离群点拉宽坐标、主分布被压扁
     dev_all = np.concatenate([dev_no, dev_with])
@@ -185,9 +185,9 @@ def plot_full_analysis(data_no_kl, data_with_kl, freq_map, out_dir):
     rho_with = compute_spearman_per_sample(id_with, img_with)
     valid_no = ~np.isnan(rho_no); valid_with = ~np.isnan(rho_with)
     ax.hist(rho_no[valid_no], bins=40, alpha=0.5, density=True, color="coral",
-            label=f"No KL (μ={np.nanmean(rho_no):.3f})", edgecolor="white")
+            label=f"No KD (μ={np.nanmean(rho_no):.3f})", edgecolor="white")
     ax.hist(rho_with[valid_with], bins=40, alpha=0.5, density=True, color="steelblue",
-            label=f"With KL (μ={np.nanmean(rho_with):.3f})", edgecolor="white")
+            label=f"With KD (μ={np.nanmean(rho_with):.3f})", edgecolor="white")
     ax.set_xlabel("Spearman ρ per sample"); ax.set_ylabel("Density")
     ax.set_title("(d) Rank Correlation Distribution")
     ax.legend(fontsize=8)
@@ -198,8 +198,8 @@ def plot_full_analysis(data_no_kl, data_with_kl, freq_map, out_dir):
     ks = [1, 3, 5, 10, 20, 30]
     overlap_no = [compute_topk_overlap(id_no, img_no, k).mean() for k in ks]
     overlap_with = [compute_topk_overlap(id_with, img_with, k).mean() for k in ks]
-    ax.plot(ks, overlap_no, "o-", color="coral", lw=2.5, ms=9, label="No KL")
-    ax.plot(ks, overlap_with, "s-", color="steelblue", lw=2.5, ms=9, label="With KL")
+    ax.plot(ks, overlap_no, "o-", color="coral", lw=2.5, ms=9, label="No KD")
+    ax.plot(ks, overlap_with, "s-", color="steelblue", lw=2.5, ms=9, label="With KD")
     ax.fill_between(ks, overlap_no, overlap_with, alpha=0.12, color="green")
     ax.set_xlabel("K"); ax.set_ylabel("Top-K Overlap Ratio")
     ax.set_title("(e) Top-K Agreement: Do ID & Image agree on top items?")
@@ -216,8 +216,8 @@ def plot_full_analysis(data_no_kl, data_with_kl, freq_map, out_dir):
         if mask_with.sum() > 0:
             err_with[b] = np.abs(id_flat_with[mask_with] - img_flat_with[mask_with]).mean()
     x = np.arange(n_buckets); w = 0.35
-    ax.bar(x - w/2, err_no, w, color="coral", alpha=0.85, label="No KL", edgecolor="white")
-    ax.bar(x + w/2, err_with, w, color="steelblue", alpha=0.85, label="With KL", edgecolor="white")
+    ax.bar(x - w/2, err_no, w, color="coral", alpha=0.85, label="No KD", edgecolor="white")
+    ax.bar(x + w/2, err_with, w, color="steelblue", alpha=0.85, label="With KD", edgecolor="white")
     for i in range(n_buckets):
         imp = err_no[i] - err_with[i]
         ax.annotate(f"↓{imp:.6f}", (x[i], max(err_no[i], err_with[i]) + 0.0003),
@@ -238,9 +238,9 @@ def plot_full_analysis(data_no_kl, data_with_kl, freq_map, out_dir):
     for patch, c in zip(bp["boxes"], colors_ent):
         patch.set_facecolor(c); patch.set_alpha(0.75)
     ax.set_xticks(positions)
-    ax.set_xticklabels(["ID\n(No KL)", "Image\n(No KL)", "ID\n(With KL)", "Image\n(With KL)"], fontsize=8)
+    ax.set_xticklabels(["ID\n(No KD)", "Image\n(No KD)", "ID\n(With KD)", "Image\n(With KD)"], fontsize=8)
     ax.set_ylabel("Attention Entropy")
-    ax.set_title("(g) Entropy: KL prevents attention collapse")
+    ax.set_title("(g) Entropy: KD prevents attention collapse")
     _finalize_and_save(fig, out_dir, "kl_g_attention_entropy")
 
     # ═══ 控制台汇总 ═══
@@ -369,7 +369,7 @@ def plot_deeper_analysis(data_no_kl, data_with_kl, freq_map, out_dir):
     ax.axvline(0, color="gray", ls=":", lw=1)
     ax.set_xlabel("Spearman ρ(Δattn, Image_sim) per sample")
     ax.set_ylabel("Density")
-    ax.set_title(f"(a) KL Benefit Decomposition\nρ>0 ratio: {(valid_rho>0).mean():.1%}")
+    ax.set_title(f"(a) KD Benefit Decomposition\nρ>0 ratio: {(valid_rho>0).mean():.1%}")
     ax.legend(fontsize=9)
     _finalize_and_save(fig, out_dir, "kl_d1_benefit_decomposition")
 

@@ -13,8 +13,8 @@ import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data.distributed import DistributedSampler
 
-from utils.muse_dataset import create_dataloader
-from model.muse import MUSE_DIN
+from utils.midrec_dataset import create_dataloader
+from model.midrec import MIDRec
 from model.base_model.feature_embedding import FeatureEmbeddingDict
 from trainer import Trainer
 
@@ -48,8 +48,8 @@ def load_config(config_path):
         return json.load(f)
 
 def create_model(args):
-    if args["method"] in ["muse", "din", "sim-soft", "sim-hard"]:
-        return MUSE_DIN(args=args, D=args["embedding_dim"], UNI_STEPS=args["keep_top"])
+    if args["method"] in ["midrec", "din", "sim-soft", "sim-hard"]:
+        return MIDRec(args=args, D=args["embedding_dim"], UNI_STEPS=args["keep_top"])
     else:
         raise ValueError(f"Unknown method: {args['method']}")
 
@@ -346,7 +346,7 @@ def main():
     parser.add_argument('--dense_lr', type=float, help='Learning rate for dense parameters')
     parser.add_argument('--sparse_lr', type=float, help='Learning rate for sparse parameters')
     parser.add_argument('--embedding_dim', type=int, help='Embedding dimension')
-    parser.add_argument('--method', type=str, help='Method name: e.g., muse')
+    parser.add_argument('--method', type=str, help='Method name: e.g., midrec')
     parser.add_argument('--exp_name', type=str, help='Exp name')
     parser.add_argument('--shuffle', action='store_true',default=None, help='Shuffle data')
     parser.add_argument('--shuffle_buffer_size', type=int, help='Shuffle buffer size')
