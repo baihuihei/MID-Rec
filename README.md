@@ -42,7 +42,7 @@ Enhanced Long-Tail and Cold-start Sequential Recommendation</h1>
 整体架构采用**深度-宽度双分支设计**，包括*深度网络分支*和*宽度网络分支*：
 
 ```
-<img src=".MID-Rec/image-1.png"/>
+<img src="./MID-Rec/image-1.png"/>
 ```
 
 ---
