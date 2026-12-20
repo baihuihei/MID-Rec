@@ -39,9 +39,9 @@ Enhanced Long-Tail and Cold-start Sequential Recommendation**，一个解决多�
 
 **在不影响整体性能的情况下增强对长尾和冷启动项目的泛化。**
 
-```
+
 ![Model Architecture](image.png)
-```
+
 
 ---
 
