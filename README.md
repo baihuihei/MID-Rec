@@ -1,7 +1,7 @@
 <h1 align="center">MIDRec</h1>
 
 <p align="center">
-    <em>: Multimodal-to-ID Distillation with Explicit Interaction for
+    <em> Multimodal-to-ID Distillation with Explicit Interaction for
 Enhanced Long-Tail and Cold-start Sequential Recommendation</em>
 </p>
 
@@ -40,7 +40,7 @@ Enhanced Long-Tail and Cold-start Sequential Recommendation**，一个解决多�
 **在不影响整体性能的情况下增强对长尾和冷启动项目的泛化。**
 
 ```
-<img src="./MID-Rec/image-1.png"/>
+<img src="./image.png"/>
 ```
 
 ---
