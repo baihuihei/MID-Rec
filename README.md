@@ -272,14 +272,14 @@ torchrun --nproc_per_node=2 main.py \
 
 | 配置文件 | 消融内容 |
 |---|---|
-| `midrec.json` / `abl_full.json` | 完整方法（深度 + 宽度，全部模块开启） |
+| `midrec.json` / `abl_full.json` | 完整方法（全部模块开启） |
 | `abl_no_kl_sata.json` | 移除 KL 对齐 与 SA-TA |
 | `abl_kl_only.json` | 仅保留 KL 对齐（关闭 SA-TA） |
 | `abl_no_multigran.json` | 移除多粒度直方图（`simtier_mode=none`） |
 | `abl_res1.json` ~ `abl_res6.json` | 多粒度分辨率敏感性（不同 `simtier_eps_list`） |
-| `abl_no_bls.json` | 移除宽度分支（`width_method=none`） |
-| `width_abl_bls.json` / `width_abl_triple_bls.json` / `width_abl_complex_cross.json` | 宽度分支结构消融（BLS / 三路 / 复杂交叉） |
-| `midrec_{afm,afn,cin,dcnv2,deepfm,fcn,fmfm,gdcn,sfg,fibinet,final,finalmlp}.json` | 宽度分支替换为不同特征交叉方法 |
+| `abl_no_bls.json` | 移除FIG分支（`width_method=none`） |
+| `width_abl_bls.json` / `width_abl_triple_bls.json` / `width_abl_complex_cross.json` | FIG分支结构消融（BLS / 三路 / 复杂交叉） |
+| `midrec_{afm,afn,cin,dcnv2,deepfm,fcn,fmfm,gdcn,sfg,fibinet,final,finalmlp}.json` | FIG分支替换为不同特征交叉方法 |
 
 
 
