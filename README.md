@@ -6,10 +6,9 @@ Enhanced Long-Tail and Cold-start Sequential Recommendation</em>
 </p>
 
 <p align="center">
-    <a href="https://github.com/bai-then-hei/DBN-MUIM"><img alt="GitHub repo" src="https://img.shields.io/badge/GitHub-DBN--MUIM-blue.svg?logo=github"></a>
+    <a href="https://github.com/baihuihei/MID-Rec"><img alt="GitHub repo" src="https://img.shields.io/badge/GitHub-MID--Rec-blue.svg?logo=github"></a>
     <a href="https://taobao-mm.github.io/"><img alt="Dataset" src="https://img.shields.io/badge/Dataset-Taobao--MM-orange.svg"></a>
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Apache--2.0-green.svg"></a>
-    <a href="https://arxiv.org/abs/2512.07216"><img alt="arXiv" src="https://img.shields.io/badge/ArXiv-2512.07216-b31b1b.svg?logo=arXiv"></a>
 </p>
 
 ## 目录
